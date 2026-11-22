@@ -310,6 +310,7 @@
       img.decoding = 'async';
       img.src = frameSrc(i);
       img.onload = () => {
+        if (window.__assets) window.__assets.tick();
         if (destroyed) return;
         frames[i] = img;
         // Size the canvas to the frames once (a new canvas defaults to 300x150)
@@ -322,7 +323,10 @@
         if (i === current || Math.abs(i - current) < Math.abs((paintedFrom || 0) - current)) paint(current, true);
         worker();
       };
-      img.onerror = worker;   // skip a missing frame; neighbours stand in
+      img.onerror = () => {   // skip a missing frame; neighbours stand in
+        if (window.__assets) window.__assets.tick();
+        worker();
+      };
     };
     for (let k = 0; k < 6; k++) worker();
   };
@@ -457,6 +461,14 @@
     invalidateOnRefresh: true,
   });
   if (preload.progress > 0) loadFrames();
+
+  // With the preloader running, load everything now: it waits for these
+  // frames, so the burn (and every other frame) is ready before the page
+  // is revealed. (The scroll trigger above stays as a fallback.)
+  if (window.__assets && document.documentElement.classList.contains('is-loading')) {
+    window.__assets.add(loadOrder.length);
+    loadFrames();
+  }
 
   window.addEventListener('resize', () => { layout(); });
   ScrollTrigger.addEventListener('refreshInit', layout);

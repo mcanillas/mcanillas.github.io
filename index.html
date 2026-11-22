@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Marc Canillas — Front-End Developer</title>
+  <title>Marc Canillas</title>
   <meta name="description" content="Portfolio of Marc Angelo Cabrera Canillas, an aspiring front-end developer.">
   <link rel="icon" href="images/mclogo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,14 +14,47 @@
     rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <script>
-    // Preloader: shows the chrome monogram until fonts and scripts are ready
-    // (at least MIN ms so the shine can play, at most MAX ms), then lifts
-    // away and lets the hero animation start. Skipped for reduced motion.
+    // Preloader: shows the chrome monogram while the page's heavy assets
+    // (the laptop and Polaroid frame sequences) download, so every effect
+    // is ready the first time it plays. The frame loaders in js/showcase.js
+    // and js/about.js report into window.__assets; the silver line and the
+    // percentage show real progress. It lifts once fonts, scripts and every
+    // frame are in (at least MIN ms so the shine can play; at most MAX ms,
+    // after which loading simply continues in the background).
+    // Skipped for reduced motion.
     (function () {
       var root = document.documentElement;
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       root.classList.add('is-loading');
-      var start = Date.now(), MIN = 1300, MAX = 4000, done = false;
+      var start = Date.now(), MIN = 1300, MAX = 20000;
+      var pageReady = false, done = false, shown = 0;
+
+      // Shared tally: loaders call add(n) for what they will load, and
+      // tick() as each file arrives (or fails, so a missing file never
+      // holds the page)
+      var assets = window.__assets = {
+        total: 0,
+        loaded: 0,
+        add: function (n) { this.total += n; update(); },
+        tick: function () { this.loaded++; update(); }
+      };
+
+      function fraction() {
+        if (!assets.total) return pageReady ? 1 : 0;
+        return Math.min(1, assets.loaded / assets.total);
+      }
+
+      function update() {
+        var f = fraction();
+        if (f > shown) {
+          shown = f;
+          var bar = document.querySelector('.preloader-bar span');
+          var count = document.querySelector('.preloader-count');
+          if (bar) bar.style.transform = 'scaleX(' + f.toFixed(3) + ')';
+          if (count) count.textContent = ('00' + Math.round(f * 100)).slice(-3);
+        }
+        if (pageReady && f >= 1) finish();
+      }
 
       function finish() {
         if (done) return;
@@ -29,18 +62,27 @@
         setTimeout(function () {
           var el = document.querySelector('.preloader');
           if (!el) { root.classList.remove('is-loading'); return; }
-          el.classList.add('is-done');              // line completes
+          shown = 1;
+          var bar = el.querySelector('.preloader-bar span');
+          var count = el.querySelector('.preloader-count');
+          if (bar) bar.style.transform = 'scaleX(1)';   // line completes
+          if (count) count.textContent = '100';
           setTimeout(function () {
-            el.classList.add('is-leaving');         // screen slides up
-            root.classList.remove('is-loading');    // hero animation starts
+            el.classList.add('is-leaving');             // screen slides up
+            root.classList.remove('is-loading');        // hero animation starts
             document.dispatchEvent(new Event('preloader:done'));
             setTimeout(function () { el.remove(); }, 1100);
-          }, 350);
+          }, 450);
         }, Math.max(0, MIN - (Date.now() - start)));
       }
 
+      // Scripts (deferred) have run and registered their frames by
+      // DOMContentLoaded; then wait for the fonts too
       function ready() {
-        (document.fonts ? document.fonts.ready : Promise.resolve()).then(finish, finish);
+        (document.fonts ? document.fonts.ready : Promise.resolve()).then(function () {
+          pageReady = true;
+          update();
+        }, function () { pageReady = true; update(); });
       }
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready);
       else ready();
@@ -55,6 +97,7 @@
       <img src="images/mclogo.png" alt="" width="56" height="56">
     </div>
     <div class="preloader-bar"><span></span></div>
+    <p class="preloader-count">000</p>
   </div>
 
   <header class="site-header">
@@ -271,9 +314,9 @@
       </li>
       <li>
         <!-- TODO: replace YOUR_INSTAGRAM with your Instagram username -->
-        <a href="https://instagram.com/YOUR_INSTAGRAM" target="_blank" rel="noopener noreferrer">
+        <a href="https://instagram.com/maocram" target="_blank" rel="noopener noreferrer">
           <span class="label">Instagram</span>
-          <span class="option-value">@YOUR_INSTAGRAM</span>
+          <span class="option-value">@maocram</span>
           <span class="option-arrow chrome-accent" aria-hidden="true">↗&#xFE0E;</span>
         </a>
       </li>
@@ -281,7 +324,7 @@
         <!-- TODO: replace you@example.com with your email (in both places) -->
         <a href="mailto:you@example.com">
           <span class="label">Email</span>
-          <span class="option-value">you@example.com</span>
+          <span class="option-value">canillasmarc04@gmail.com</span>
           <span class="option-arrow chrome-accent" aria-hidden="true">↗&#xFE0E;</span>
         </a>
         <button class="copy-email label chrome-rim" type="button" data-email="you@example.com">Copy</button>

@@ -211,8 +211,11 @@
         if (Math.abs(i - current) < Math.abs((paintedFrom || 0) - current) || i === current) paint(current, true);
         worker();
       };
-      img.onload = done;
-      img.onerror = worker;   // skip a missing frame; neighbours stand in
+      img.onload = () => { if (window.__assets) window.__assets.tick(); done(); };
+      img.onerror = () => {   // skip a missing frame; neighbours stand in
+        if (window.__assets) window.__assets.tick();
+        worker();
+      };
     };
     for (let k = 0; k < 6; k++) worker();
   };
@@ -395,9 +398,10 @@
   setActive(0);
   render();
 
-  const start = () => loadFrames();
-  if ('requestIdleCallback' in window) requestIdleCallback(start, { timeout: 1200 });
-  else setTimeout(start, 300);
+  // Start at once: the preloader (index.html) waits for every frame, so the
+  // whole sequence is ready before the page is revealed
+  if (window.__assets) window.__assets.add(loadOrder.length);
+  loadFrames();
 
   window.addEventListener('resize', () => { layout(); });
   ScrollTrigger.addEventListener('refreshInit', layout);
