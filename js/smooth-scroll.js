@@ -57,6 +57,11 @@
   // A section can ask links to land further in (data-scroll-offset, in
   // screens): the projects section, so they land after its entrance light
   const offsetOf = (el) => (parseFloat(el.dataset.scrollOffset) || 0) * window.innerHeight;
+  // Where a link to this element should land. The top is always 0: the
+  // hero is pinned during the projects entrance, and once that pin ends
+  // its box sits further down the page, so measuring it would land on the
+  // entrance instead of the top.
+  const yOf = (el) => (el.id === 'top' ? 0 : el.getBoundingClientRect().top + window.scrollY + offsetOf(el));
   let jumping = false;
   const jumpTo = (target, opts = {}) => {
     if (jumping) return;
@@ -66,7 +71,7 @@
     fade.style.transitionDuration = `${out}ms`;
     fade.classList.add('is-on');
     setTimeout(() => {
-      const y = target.getBoundingClientRect().top + window.scrollY + offsetOf(target);
+      const y = yOf(target);
       lenis.scrollTo(y + settle, { immediate: true, force: true });
       // Let ScrollTrigger see the new position, then finish the showcase's
       // scrub instantly so it doesn't replay frames behind the fade
@@ -101,13 +106,13 @@
     const target = hash === '#' ? null : document.querySelector(hash);
     if (!target) return;
     e.preventDefault();
-    const to = target.getBoundingClientRect().top + window.scrollY + offsetOf(target);
+    const to = yOf(target);
     const toTop = hash === '#top';
     if (crossesShowcase(window.scrollY, to)) {
       // (the settle stretch stays inside the hero, above any pinned section)
       jumpTo(target, toTop ? { ...TOP_JUMP, settle: Math.round(window.innerHeight * 0.55) } : {});
     } else {
-      lenis.scrollTo(target, toTop
+      lenis.scrollTo(toTop ? 0 : target, toTop
         ? { duration: TOP_GLIDE, easing: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2) }
         : { duration: 1.4, offset: offsetOf(target) });
     }
