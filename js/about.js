@@ -64,7 +64,11 @@
   const T_BURN = 1.6;    // 196 -> 316: burns away, ends on an empty frame
   const HOLD_AT = T_INTRO;
   const BURN_AT = T_INTRO + T_HOLD;
-  const total = BURN_AT + T_BURN + 0.1;
+  // After the burn the empty, dark studio holds for a little over a screen:
+  // the "Let's talk" liquid rises over it (js/liquid.js), so it never
+  // floods in over a Polaroid that is still burning, even on a fast scroll
+  const T_EMPTY = 1.2;
+  const total = BURN_AT + T_BURN + 0.1 + T_EMPTY;
   const burnTime = (f) => BURN_AT + ((f - BURN_FRAME) / (FRAME_COUNT - BURN_FRAME)) * T_BURN;
 
   // ---------- Elements ----------
@@ -527,6 +531,9 @@
   tl.fromTo(fire, { autoAlpha: 0 }, { autoAlpha: 1, duration: burnTime(228) - burnTime(197), ease: 'power1.in' }, burnTime(197));
   tl.fromTo(firelight, { y: 0 }, { y: -360, duration: burnTime(295) - burnTime(212), ease: 'power1.inOut' }, burnTime(212));
   tl.to(fire, { autoAlpha: 0, duration: burnTime(312) - burnTime(282), ease: 'power1.in' }, burnTime(282));
+  // ...then the empty studio holds until the timeline's end (so the
+  // scroll-to-time mapping includes the hold)
+  tl.set({}, {}, total);
 
   // ---------- Entrance: projects -> about, through the title ----------
   // As the projects section ends, "WHO AM I?" appears huge across the screen,

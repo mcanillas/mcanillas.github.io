@@ -222,7 +222,11 @@
   const u = (name) => gl.getUniformLocation(program, name);
   const uRes = u('uRes'), uTime = u('uTime'), uMouse = u('uMouse'), uMouseOn = u('uMouseOn');
   const uOrb = u('uOrb'), uRip = u('uRip'), uTrail = u('uTrail'), uFill = u('uFill');
-  const flood = { fill: 1.3 };   // full unless the entrance below runs
+  // Flood level: full unless the entrance below runs (flood.p = its
+  // progress): from below the screen to full, easing in and out, so it is
+  // most of the way up as the section pins
+  const flood = { active: false, p: 0 };
+  const floodLevel = () => (flood.active ? -0.1 + 1.4 * (0.5 - 0.5 * Math.cos(Math.PI * flood.p)) : 1.3);
 
   // ---------- Size: reduced resolution, capped ----------
   const RES_SCALE = 0.5;   // of the device pixels (the liquid is soft anyway)
@@ -309,7 +313,7 @@
     }
     gl.uniform2f(uRes, W, H);
     gl.uniform1f(uTime, t);
-    gl.uniform1f(uFill, flood.fill);
+    gl.uniform1f(uFill, floodLevel());
     gl.uniform2f(uMouse, mouse.x, mouse.y);
     gl.uniform1f(uMouseOn, mouse.on);
     gl.uniform3fv(uRip, ripples);
@@ -334,31 +338,42 @@
   };
 
   // ---------- Entrance: the liquid floods the screen ----------
-  // 1) While the section rises into view, the canvas is held still on
-  //    screen (shifted against the scroll) and the liquid rises from the
-  //    bottom of the black screen to most of the way up.
-  // 2) Then the section pins: the flood tops out and the content surfaces.
+  // The section rises into view over the About scene's empty last screen
+  // (the canvas held still on screen, shifted against the scroll), then
+  // pins while the content surfaces. ONE scroll animation drives the level
+  // across both, so the liquid rises once, smoothly, however fast the page
+  // is scrolled.
   if (window.gsap && window.ScrollTrigger && !reduceMotion) {
-    const PIN = 0.7;   // screens of scroll for step 2
+    const PIN = 0.7;   // screens the section stays pinned
+    const LAG = 0.6;   // the flood trails the scroll like the About scene (js/about.js)
     section.classList.add('has-flood');   // pulled up over the About scene's last screen (style.css)
     const items = [...section.children].filter((el) => el !== canvas);
     items.forEach((el) => el.classList.remove('reveal'));   // the flood reveals them instead
     gsap.set(items, { autoAlpha: 0, y: 30 });
-    flood.fill = -0.1;
+    flood.active = true;
     const vh = () => window.innerHeight;
 
-    gsap.timeline({
-      scrollTrigger: { trigger: section, start: 'top bottom', end: 'top top', scrub: true, invalidateOnRefresh: true },
-      defaults: { ease: 'none' },
+    // The pin, with the content surfacing near its end (created first, so
+    // the flood below can end where it ends)
+    const pinTl = gsap.timeline({
+      scrollTrigger: { trigger: section, start: 'top top', end: () => '+=' + Math.round(vh() * PIN), pin: true, scrub: LAG, invalidateOnRefresh: true },
     })
-      .fromTo(canvas, { y: () => -vh() }, { y: 0, duration: 1 }, 0)
-      .fromTo(flood, { fill: -0.1 }, { fill: 0.8, duration: 1, ease: 'power1.in' }, 0);
+      .to(items, { autoAlpha: 1, y: 0, duration: 0.45, stagger: 0.08, ease: 'power2.out' }, 0.25)
+      .set({}, {}, 1);
 
-    gsap.timeline({
-      scrollTrigger: { trigger: section, start: 'top top', end: () => '+=' + Math.round(vh() * PIN), pin: true, scrub: true, invalidateOnRefresh: true },
-    })
-      .fromTo(flood, { fill: 0.8 }, { fill: 1.3, duration: 0.6, ease: 'power2.out', immediateRender: false }, 0)
-      .to(items, { autoAlpha: 1, y: 0, duration: 0.45, stagger: 0.08, ease: 'power2.out' }, 0.3);
+    // The canvas has to track the scroll exactly to hold still on screen
+    gsap.fromTo(canvas, { y: () => -vh() }, {
+      y: 0,
+      ease: 'none',
+      scrollTrigger: { trigger: section, start: 'top bottom', end: 'top top', scrub: true, invalidateOnRefresh: true },
+    });
+
+    // The level: from the section's arrival to the end of the pin
+    gsap.fromTo(flood, { p: 0 }, {
+      p: 1,
+      ease: 'none',
+      scrollTrigger: { trigger: section, start: 'top bottom', end: () => pinTl.scrollTrigger.end, scrub: LAG, invalidateOnRefresh: true },
+    });
 
     // links to #contact land with the flood done
     section.dataset.scrollOffset = PIN;

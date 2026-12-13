@@ -26,6 +26,13 @@
       var root = document.documentElement;
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       root.classList.add('is-loading');
+      // A fresh load always starts at the top (unless the link names a
+      // section): the browser would otherwise reopen the page where it was
+      // left, landing in the middle of a scroll-driven scene
+      if ('scrollRestoration' in history && !location.hash) {
+        history.scrollRestoration = 'manual';
+        window.scrollTo(0, 0);
+      }
       var start = Date.now(), MIN = 1300, MAX = 20000;
       var pageReady = false, done = false, shown = 0;
 
