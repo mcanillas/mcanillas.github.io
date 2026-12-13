@@ -54,6 +54,9 @@
   //   glide            how long that final glide takes (s)
   //   fadeEase         timing curve for both fades (default: the site's ease)
   const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+  // A section can ask links to land further in (data-scroll-offset, in
+  // screens): the projects section, so they land after its entrance light
+  const offsetOf = (el) => (parseFloat(el.dataset.scrollOffset) || 0) * window.innerHeight;
   let jumping = false;
   const jumpTo = (target, opts = {}) => {
     if (jumping) return;
@@ -63,7 +66,7 @@
     fade.style.transitionDuration = `${out}ms`;
     fade.classList.add('is-on');
     setTimeout(() => {
-      const y = target.getBoundingClientRect().top + window.scrollY;
+      const y = target.getBoundingClientRect().top + window.scrollY + offsetOf(target);
       lenis.scrollTo(y + settle, { immediate: true, force: true });
       // Let ScrollTrigger see the new position, then finish the showcase's
       // scrub instantly so it doesn't replay frames behind the fade
@@ -98,7 +101,7 @@
     const target = hash === '#' ? null : document.querySelector(hash);
     if (!target) return;
     e.preventDefault();
-    const to = target.getBoundingClientRect().top + window.scrollY;
+    const to = target.getBoundingClientRect().top + window.scrollY + offsetOf(target);
     const toTop = hash === '#top';
     if (crossesShowcase(window.scrollY, to)) {
       // (the settle stretch stays inside the hero, above any pinned section)
@@ -106,7 +109,7 @@
     } else {
       lenis.scrollTo(target, toTop
         ? { duration: TOP_GLIDE, easing: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2) }
-        : { duration: 1.4 });
+        : { duration: 1.4, offset: offsetOf(target) });
     }
   });
 

@@ -15,6 +15,13 @@
      key light, which is what makes it read as metal
    It stays dark behind the text and fades to black at the top and bottom.
 
+   Entrance: the section is pulled up over the last screen of the About
+   scene (which is still pinned there, burning out), and the liquid floods
+   up over it from the bottom (uFill), its front wobbling and sloshing with
+   a bright meniscus; above the front the canvas is see-through, so the
+   About scene shows until the liquid swallows it. Then the section pins
+   and the content surfaces once the screen is full.
+
    Performance: rendered at reduced resolution (liquid tolerates softness)
    and only animated while the section is on screen and the tab visible.
    Reduced motion: one still frame. No WebGL: the CSS background stays.
@@ -27,7 +34,7 @@
   const canvas = document.createElement('canvas');
   canvas.className = 'contact-liquid';
   canvas.setAttribute('aria-hidden', 'true');
-  const gl = canvas.getContext('webgl', { antialias: false, alpha: false, depth: false, powerPreference: 'low-power' });
+  const gl = canvas.getContext('webgl', { antialias: false, alpha: true, premultipliedAlpha: true, depth: false, powerPreference: 'low-power' });
   if (!gl) return;
   section.prepend(canvas);
   section.classList.add('has-liquid');
@@ -50,6 +57,7 @@
     uniform vec2 uMouse;      // in surface units (1 = section height), y up
     uniform float uMouseOn;   // 0..1, eased in/out as the cursor enters/leaves
     uniform vec2 uOrb;
+    uniform float uFill;      // flood level, in section heights (>1.1 = full)
     uniform vec3 uRip[${RIPPLES}];  // splashes: x, y, start time
     uniform vec3 uTrail[${TRAIL}];  // wake: x, y, time the cursor was there
 
@@ -124,13 +132,29 @@
       return h;
     }
 
+    // The flood's front: where the liquid's surface line is at this x.
+    // It sloshes most while rising and settles as the screen fills.
+    float frontAt(float x) {
+      float slosh = 0.025 + 0.045 * sin(3.14159 * clamp(uFill, 0.0, 1.0));
+      float t = uTime;
+      return uFill
+        + slosh * (0.55 * sin(x * 5.1 + t * 1.6) + 0.3 * sin(x * 11.3 - t * 2.4) + 0.15 * sin(x * 23.0 + t * 3.1))
+        + 0.05 * (noise(vec2(x * 3.5, t * 0.5)) - 0.5);
+    }
+
     void main() {
       vec2 uv = gl_FragCoord.xy / uRes;
       vec2 p = gl_FragCoord.xy / uRes.y;
       float e = 1.5 / uRes.y;
+      // above the front: still the black of the page
+      float d = frontAt(p.x) - uv.y;     // > 0 inside the liquid
+      if (d < -0.02) { gl_FragColor = vec4(0.0); return; }   // see-through
       float h0 = heightAt(p);
       float dx = (heightAt(p + vec2(e, 0.0)) - h0) / e;
       float dy = (heightAt(p + vec2(0.0, e)) - h0) / e;
+      // the liquid rolls over at its front, so the surface bends there
+      float roll = 0.06 * exp(-max(d, 0.0) * 28.0);
+      dy -= roll * 28.0 * 0.5;
       vec3 n = normalize(vec3(-dx * 0.35, -dy * 0.35, 1.0));
       vec3 r = reflect(vec3(0.0, 0.0, -1.0), n);
 
@@ -150,7 +174,17 @@
       col *= 1.0 - 0.62 * exp(-dot(c, c) * 2.2);
       col *= smoothstep(0.0, 0.12, uv.y) * smoothstep(1.0, 0.9, uv.y);
       col = mix(vec3(0.0196), col, 0.92);   // settle toward the page's obsidian
-      gl_FragColor = vec4(col, 1.0);
+
+      // the front: a thin bright meniscus catching the light, then the edge
+      // (see-through above it; premultiplied alpha)
+      float a = 1.0;
+      if (uFill < 1.25) {
+        float px = 1.0 / uRes.y;
+        float glint = exp(-pow(d / 0.006, 2.0)) * (0.55 + 0.45 * noise(vec2(p.x * 9.0, uTime * 0.8)));
+        col += vec3(0.78, 0.84, 0.9) * glint * 0.85 * smoothstep(1.25, 1.05, uFill);
+        a = smoothstep(-2.0 * px, 2.0 * px, d);
+      }
+      gl_FragColor = vec4(col * a, a);
     }
   `;
 
@@ -187,7 +221,8 @@
 
   const u = (name) => gl.getUniformLocation(program, name);
   const uRes = u('uRes'), uTime = u('uTime'), uMouse = u('uMouse'), uMouseOn = u('uMouseOn');
-  const uOrb = u('uOrb'), uRip = u('uRip'), uTrail = u('uTrail');
+  const uOrb = u('uOrb'), uRip = u('uRip'), uTrail = u('uTrail'), uFill = u('uFill');
+  const flood = { fill: 1.3 };   // full unless the entrance below runs
 
   // ---------- Size: reduced resolution, capped ----------
   const RES_SCALE = 0.5;   // of the device pixels (the liquid is soft anyway)
@@ -274,6 +309,7 @@
     }
     gl.uniform2f(uRes, W, H);
     gl.uniform1f(uTime, t);
+    gl.uniform1f(uFill, flood.fill);
     gl.uniform2f(uMouse, mouse.x, mouse.y);
     gl.uniform1f(uMouseOn, mouse.on);
     gl.uniform3fv(uRip, ripples);
@@ -296,6 +332,38 @@
       running = false;
     }
   };
+
+  // ---------- Entrance: the liquid floods the screen ----------
+  // 1) While the section rises into view, the canvas is held still on
+  //    screen (shifted against the scroll) and the liquid rises from the
+  //    bottom of the black screen to most of the way up.
+  // 2) Then the section pins: the flood tops out and the content surfaces.
+  if (window.gsap && window.ScrollTrigger && !reduceMotion) {
+    const PIN = 0.7;   // screens of scroll for step 2
+    section.classList.add('has-flood');   // pulled up over the About scene's last screen (style.css)
+    const items = [...section.children].filter((el) => el !== canvas);
+    items.forEach((el) => el.classList.remove('reveal'));   // the flood reveals them instead
+    gsap.set(items, { autoAlpha: 0, y: 30 });
+    flood.fill = -0.1;
+    const vh = () => window.innerHeight;
+
+    gsap.timeline({
+      scrollTrigger: { trigger: section, start: 'top bottom', end: 'top top', scrub: true, invalidateOnRefresh: true },
+      defaults: { ease: 'none' },
+    })
+      .fromTo(canvas, { y: () => -vh() }, { y: 0, duration: 1 }, 0)
+      .fromTo(flood, { fill: -0.1 }, { fill: 0.8, duration: 1, ease: 'power1.in' }, 0);
+
+    gsap.timeline({
+      scrollTrigger: { trigger: section, start: 'top top', end: () => '+=' + Math.round(vh() * PIN), pin: true, scrub: true, invalidateOnRefresh: true },
+    })
+      .fromTo(flood, { fill: 0.8 }, { fill: 1.3, duration: 0.6, ease: 'power2.out', immediateRender: false }, 0)
+      .to(items, { autoAlpha: 1, y: 0, duration: 0.45, stagger: 0.08, ease: 'power2.out' }, 0.3);
+
+    // links to #contact land with the flood done
+    section.dataset.scrollOffset = PIN;
+    ScrollTrigger.refresh();   // the section moved up
+  }
 
   new IntersectionObserver((entries) => {
     visible = entries[0].isIntersecting;

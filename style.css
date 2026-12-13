@@ -746,28 +746,224 @@ html.is-loading .line-in {
   pointer-events: none;
 }
 
-/* ---- Reserved photo slot ---- */
+/* ---- ID card on a lanyard (js/badge.js) ----
+   .badge is the whole hanging assembly. It swings about a pivot at the top
+   of the hero: the script sets --strap (from the hero's top edge down to
+   the clip) and rotates the badge; the card twists a little on its clip
+   on its own. Without the script it simply hangs straight. */
 .hero-visual {
   grid-area: visual;
   position: relative;
   display: flex;
+  /* the card hangs level with the name, leaving a long run of lanyard */
   align-items: flex-end;
-  justify-content: center;
+  justify-content: flex-start;
   min-height: 100%;
+  padding-left: clamp(0px, 3vw, 48px);
   pointer-events: none;
 }
 
-/* Your photo, once added: sits on the floor and fades into the black */
-.hero-visual img {
+.badge {
+  --card-w: clamp(200px, min(18vw, (100svh - 330px) * 0.62), 290px);
+  --strap: 40vh;
   position: relative;
+  width: var(--card-w);
+  /* room for the clip above the card */
+  margin-top: 34px;
+  transform-origin: 50% calc(-1 * var(--strap) - 26px);
+  perspective: 900px;
+  will-change: transform;
+}
+
+/* The ribbon: woven fabric with the name printed along it. It fades in
+   from the top, so it seems to come down from behind the header. */
+.badge-strap {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 26px);
+  width: 24px;
+  height: var(--strap);
+  transform: translateX(-50%);
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 1px, rgba(0, 0, 0, 0) 1px 3px),
+    linear-gradient(90deg, #0d0f11 0%, #24282c 18%, #1a1d20 50%, #24282c 82%, #0d0f11 100%);
+  box-shadow: inset 1px 0 0 rgba(197, 203, 209, 0.18), inset -1px 0 0 rgba(197, 203, 209, 0.18), 0 6px 18px rgba(0, 0, 0, 0.6);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, transparent 56px, #000 120px);
+  mask-image: linear-gradient(180deg, transparent 0, transparent 56px, #000 120px);
+}
+
+.badge-strap span {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  writing-mode: vertical-rl;
+  transform: translateX(-50%) rotate(180deg);
+  font-family: var(--mono);
+  font-size: 9px;
+  line-height: 1;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: rgba(197, 203, 209, 0.55);
+}
+
+/* Metal clip: a chrome tab on the ribbon and a ring through the card */
+.badge-clip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - 10px);
+  width: 30px;
+  height: 38px;
+  transform: translateX(-50%);
+  border-radius: 6px 6px 10px 10px;
+  background: var(--chrome-fill);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.45), 0 3px 8px rgba(0, 0, 0, 0.6);
+}
+
+.badge-clip::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  width: 12px;
+  height: 6px;
+  transform: translateX(-50%);
+  border-radius: 3px;
+  background: #2a2e33;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+/* The card: graphite with a chrome rim */
+.badge-card {
+  position: relative;
+  display: grid;
+  gap: 0;
+  padding: 30px 18px 16px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background:
+    linear-gradient(165deg, #1b1e22 0%, #121417 55%, #0b0c0e 100%) padding-box,
+    var(--rim-gradient) border-box;
+  box-shadow: var(--shadow-layer), 0 40px 80px -30px rgba(0, 0, 0, 0.95);
+  transform-origin: 50% 0;
+  transform-style: preserve-3d;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: pan-y;   /* phones: sideways drags swing it, vertical swipes scroll */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.badge.is-dragging .badge-card {
+  cursor: grabbing;
+}
+
+/* Punched slot the clip goes through */
+.badge-slot {
+  position: absolute;
+  left: 50%;
+  top: 11px;
+  width: 38px;
+  height: 7px;
+  transform: translateX(-50%);
+  border-radius: 4px;
+  background: #050505;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(248, 250, 252, 0.06);
+}
+
+.badge-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.badge-head img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+
+.badge-head .label {
+  font-size: 0.6rem;
+}
+
+.badge-photo {
+  overflow: hidden;
+  aspect-ratio: 1 / 1;
+  border-radius: 10px;
+  border: 1px solid rgba(197, 203, 209, 0.18);
+  background: #e9ecef;
+}
+
+.badge-photo img {
+  display: block;
   width: 100%;
   height: 100%;
-  max-height: 74svh;
-  object-fit: contain;
-  object-position: bottom center;
-  -webkit-mask-image: linear-gradient(180deg, #000 78%, transparent 100%);
-  mask-image: linear-gradient(180deg, #000 78%, transparent 100%);
-  filter: drop-shadow(0 30px 40px rgba(0, 0, 0, 0.7));
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.badge-name {
+  margin: 14px 0 2px;
+  font-family: var(--serif);
+  font-size: calc(var(--card-w) * 0.1);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+.badge-role {
+  font-size: 0.62rem;
+  color: var(--platinum);
+}
+
+.badge-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--gunmetal);
+}
+
+.badge-foot .label {
+  font-size: 0.58rem;
+}
+
+/* Barcode: thin and thick bars at uneven spacing */
+.badge-barcode {
+  width: 52%;
+  height: 22px;
+  background:
+    repeating-linear-gradient(90deg,
+      var(--platinum) 0 1px, transparent 1px 3px,
+      var(--platinum) 3px 5px, transparent 5px 6px,
+      var(--platinum) 6px 7px, transparent 7px 10px,
+      var(--platinum) 10px 13px, transparent 13px 14px);
+  opacity: 0.55;
+}
+
+/* Gloss: a diagonal reflection that slides as the card swings (--sheen) */
+.badge-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(115deg,
+      rgba(255, 255, 255, 0) 30%,
+      rgba(255, 255, 255, 0.07) 45%,
+      rgba(255, 255, 255, 0.13) 50%,
+      rgba(255, 255, 255, 0.05) 56%,
+      rgba(255, 255, 255, 0) 70%);
+  background-size: 250% 100%;
+  background-position: calc(50% + var(--sheen, 0) * 1%) 0;
+}
+
+/* Waits off screen until the preloader lifts, then drops in (badge.js) */
+html.is-loading .badge {
+  visibility: hidden;
 }
 
 .hero-title {
@@ -832,18 +1028,16 @@ html.is-loading .line-in {
     font-size: clamp(3.2rem, 11vw, 9.5rem);
   }
 
+  /* The card hangs centred above the name */
   .hero-visual {
     min-height: 0;
-    margin-bottom: 32px;
+    margin-bottom: 36px;
+    justify-content: center;
+    padding-left: 0;
   }
 
-  .hero-visual img {
-    max-height: 42svh;
-  }
-
-  /* Until a photo is added, the slot takes no room on small screens */
-  .hero-visual:not(:has(img)) {
-    display: none;
+  .badge {
+    --card-w: clamp(170px, min(46vw, (100svh - 400px) * 0.62), 240px);
   }
 }
 
@@ -934,7 +1128,7 @@ html:not(.has-showcase) .showcase-pin {
 }
 
 html:not(.has-showcase) .showcase-stage,
-html:not(.has-showcase) .showcase-word:not(.about-word),
+html:not(.has-showcase) .showcase-word,
 html:not(.has-showcase) .showcase-intro-hint {
   display: none;
 }
@@ -1319,6 +1513,192 @@ html:not(.has-showcase) .project-panel {
   }
 }
 
+/* ---- Entrance light: hero -> projects (js/showcase.js) ----
+   A fixed layer over the page: god rays falling from beyond the top-right
+   corner, a soft glow at their source, dust drifting in the beams, and a
+   platinum flood that briefly whites out the screen. All of it starts
+   hidden; the script brings each layer in and out with the scroll. */
+.light-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 9;   /* over the page; the jump fade (.page-fade) comes later, above it */
+  overflow: hidden;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+}
+
+.light-veil > * {
+  position: absolute;
+  opacity: 0;
+}
+
+/* Rays: soft wedges of light fanning down-left from above the corner
+   (conic angles: 180deg points straight down, 270deg points left) */
+.veil-rays {
+  inset: -20%;
+  transform-origin: 82% 0%;
+  mix-blend-mode: screen;
+  filter: blur(12px);
+  -webkit-mask-image: radial-gradient(circle at 82% 0%, #000 0%, rgba(0, 0, 0, 0.7) 35%, rgba(0, 0, 0, 0) 80%);
+  mask-image: radial-gradient(circle at 82% 0%, #000 0%, rgba(0, 0, 0, 0.7) 35%, rgba(0, 0, 0, 0) 80%);
+}
+
+.veil-rays-a {
+  background: conic-gradient(from 180deg at 82% 0%,
+      rgba(232, 236, 240, 0) 0deg,
+      rgba(232, 236, 240, 0) 14deg,
+      rgba(232, 236, 240, 0.5) 17deg,
+      rgba(232, 236, 240, 0) 21deg,
+      rgba(232, 236, 240, 0) 27deg,
+      rgba(240, 243, 246, 0.75) 33deg,
+      rgba(232, 236, 240, 0) 40deg,
+      rgba(232, 236, 240, 0) 46deg,
+      rgba(232, 236, 240, 0.4) 49deg,
+      rgba(232, 236, 240, 0) 52deg,
+      rgba(232, 236, 240, 0) 58deg,
+      rgba(248, 250, 252, 0.6) 64deg,
+      rgba(232, 236, 240, 0) 71deg,
+      rgba(232, 236, 240, 0) 360deg);
+}
+
+.veil-rays-b {
+  filter: blur(22px);
+  background: conic-gradient(from 180deg at 82% 0%,
+      rgba(197, 203, 209, 0) 0deg,
+      rgba(197, 203, 209, 0) 8deg,
+      rgba(197, 203, 209, 0.35) 12deg,
+      rgba(197, 203, 209, 0) 19deg,
+      rgba(197, 203, 209, 0) 36deg,
+      rgba(197, 203, 209, 0.45) 42deg,
+      rgba(197, 203, 209, 0) 50deg,
+      rgba(197, 203, 209, 0) 55deg,
+      rgba(169, 199, 216, 0.3) 58deg,
+      rgba(169, 199, 216, 0) 63deg,
+      rgba(197, 203, 209, 0) 360deg);
+}
+
+/* The source: a bright haze where the beams come in */
+.veil-glow {
+  inset: 0;
+  background:
+    radial-gradient(55% 60% at 88% -6%, rgba(248, 250, 252, 0.7) 0%, rgba(197, 203, 209, 0.28) 38%, rgba(197, 203, 209, 0) 72%);
+}
+
+/* Dust motes catching the light (three grids of specks at unrelated
+   sizes, so no pattern shows), only where the beams are */
+.veil-dust {
+  inset: -15%;
+  background-image:
+    radial-gradient(circle, rgba(255, 255, 255, 0.85) 0 1px, rgba(255, 255, 255, 0) 1.6px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.6) 0 1.4px, rgba(255, 255, 255, 0) 2.2px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.45) 0 0.8px, rgba(255, 255, 255, 0) 1.4px);
+  background-size: 137px 151px, 263px 229px, 89px 97px;
+  background-position: 11px 23px, 71px 140px, 40px 9px;
+  -webkit-mask-image: radial-gradient(70% 80% at 80% 5%, #000 0%, rgba(0, 0, 0, 0.5) 45%, rgba(0, 0, 0, 0) 75%);
+  mask-image: radial-gradient(70% 80% at 80% 5%, #000 0%, rgba(0, 0, 0, 0.5) 45%, rgba(0, 0, 0, 0) 75%);
+}
+
+/* The flood: platinum white, brightest where the light comes from */
+.veil-flood {
+  inset: 0;
+  background: radial-gradient(130% 120% at 84% 0%, #ffffff 0%, #eef1f4 35%, #d3d8dd 75%, #bfc5cb 100%);
+}
+
+/* ---- Entrance light, 'slit' version ----
+   A blade of light across the middle of the screen (with a wide, soft
+   anamorphic flare and a hot core), which splits into two glowing edges
+   that ride the rims of the opening slit */
+.slit-blade,
+.slit-edge {
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  background: linear-gradient(90deg,
+      rgba(197, 203, 209, 0) 0%,
+      rgba(197, 203, 209, 0.55) 18%,
+      rgba(248, 250, 252, 0.95) 42%,
+      #ffffff 50%,
+      rgba(248, 250, 252, 0.95) 58%,
+      rgba(197, 203, 209, 0.55) 82%,
+      rgba(197, 203, 209, 0) 100%);
+  box-shadow:
+    0 0 6px 1px rgba(255, 255, 255, 0.8),
+    0 0 22px 4px rgba(220, 230, 238, 0.45),
+    0 0 60px 10px rgba(169, 199, 216, 0.18);
+}
+
+.slit-blade {
+  transform-origin: 50% 50%;
+}
+
+/* Wide horizontal haze around the blade, faintly icy like a lens flare */
+.slit-flare {
+  left: -10%;
+  right: -10%;
+  top: 50%;
+  height: 160px;
+  margin-top: -80px;
+  background:
+    radial-gradient(50% 50% at 50% 50%, rgba(220, 232, 240, 0.32) 0%, rgba(169, 199, 216, 0.1) 40%, rgba(169, 199, 216, 0) 70%),
+    radial-gradient(50% 6% at 50% 50%, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 100%);
+  mix-blend-mode: screen;
+}
+
+/* Hot spot in the middle of the blade */
+.slit-core {
+  left: 50%;
+  top: 50%;
+  width: 240px;
+  height: 90px;
+  margin: -45px 0 0 -120px;
+  border-radius: 50%;
+  background: radial-gradient(50% 50% at 50% 50%, #ffffff 0%, rgba(248, 250, 252, 0.6) 22%, rgba(197, 203, 209, 0.15) 55%, rgba(197, 203, 209, 0) 75%);
+  filter: blur(2px);
+  mix-blend-mode: screen;
+}
+
+/* Only the chosen version's layers take part */
+.light-veil.is-slit > [class^="veil-"],
+.light-veil.is-rays > [class^="slit-"] {
+  display: none;
+}
+
+/* ---- Stencil title: projects -> about (js/about.js) ----
+   "WHO AM I?" cut out of a dark plate (SVG, drawn by the script), with
+   platinum light behind it that shows only through the letters */
+.stencil {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+}
+
+.stencil svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.stencil-text {
+  font-family: "Anton", Impact, "Arial Narrow", sans-serif;
+  letter-spacing: 0.01em;
+}
+
+.stencil-light {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(60% 70% at 70% 20%, rgba(248, 250, 252, 0.95) 0%, rgba(197, 203, 209, 0.55) 40%, rgba(119, 127, 135, 0.25) 75%),
+    linear-gradient(160deg, #e4e9ee 0%, #9aa2aa 55%, #3a3f44 100%);
+}
+
 /* Brief dim used when a nav link jumps across the laptop showcase */
 .page-fade {
   position: fixed;
@@ -1438,8 +1818,126 @@ html.lenis {
   transform: translateY(-1px);
 }
 
+/* ---- God rays across the scene ----
+   Separate shafts of light slanting down from beyond the top right, like
+   sun through a high window, over the whole scene. The script gives each
+   one a random place, slant, width and brightness, slides it slowly
+   sideways while it fades up and out, then re-rolls it, and lights the floor (and the Polaroid's reflection) only
+   where they land. Added with 'screen', so they only brighten. The script
+   fades the whole set in for the hold and out as the print ignites. */
+.about-rays {
+  display: none;
+}
+
+.has-about .about-rays {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  visibility: hidden;
+  opacity: 0;
+}
+
+/* One shaft: a long soft strip hanging from above the screen, brightest
+   near the top and dissolving as it falls, soft at both sides */
+.ray {
+  --x: 50%;
+  --a: 24deg;
+  --w: 80px;
+  position: absolute;
+  left: var(--x);
+  top: -20%;
+  width: var(--w);
+  height: 170%;
+  margin-left: calc(var(--w) / -2);
+  transform-origin: 50% 0;
+  transform: rotate(var(--a));
+  opacity: 0;   /* (the script sets all of these) */
+  background: linear-gradient(180deg,
+      rgba(232, 240, 246, 0) 0%,
+      rgba(232, 240, 246, 0.9) 9%,
+      rgba(214, 228, 238, 0.55) 35%,
+      rgba(200, 220, 232, 0.2) 60%,
+      rgba(200, 220, 232, 0.08) 75%,
+      rgba(200, 220, 232, 0) 90%);
+  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, #000 45%, #000 55%, rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, #000 45%, #000 55%, rgba(0, 0, 0, 0) 100%);
+  filter: blur(calc(4px + var(--w) * 0.06));
+}
+
+/* Pools of light on the floor where the rays land (the script masks it to
+   those spots) */
+.about-floorlight {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--horizon-y, 88%);
+  height: 16%;
+  background: linear-gradient(180deg, rgba(225, 235, 242, 0.32) 0%, rgba(225, 235, 242, 0.08) 40%, rgba(225, 235, 242, 0) 100%);
+}
+
+/* ---- The Polaroid's reflection on the studio floor ----
+   A flipped, foreshortened copy of the print standing on the floor line
+   (the horizon), fading with distance. The script places it under the
+   Polaroid (--reflect-x/-y/-w) and mirrors the print's tilt. The card's
+   proportions follow the render's Polaroid (378 x 597, photo inset 7% at
+   the sides and top, a deeper strip at the bottom). */
+.about-reflection {
+  display: none;
+}
+
+.has-about .about-reflection {
+  display: block;
+  position: absolute;
+  left: calc(var(--reflect-x, 50%) - var(--reflect-w, 300px) / 2);
+  top: var(--reflect-y, 88%);
+  width: var(--reflect-w, 300px);
+  height: calc(var(--reflect-w, 300px) * 597 / 378);
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  /* strongest at the floor line, gone within a short distance, and soft
+     at the sides */
+  -webkit-mask-image:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.12) 14%, rgba(0, 0, 0, 0) 32%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, #000 18%, #000 82%, rgba(0, 0, 0, 0) 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.12) 14%, rgba(0, 0, 0, 0) 32%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, #000 18%, #000 82%, rgba(0, 0, 0, 0) 100%);
+  mask-composite: intersect;
+}
+
+/* flipped about the floor line, squashed for the floor's perspective,
+   tilted the mirror way */
+.about-reflection-card {
+  position: absolute;
+  inset: 0;
+  padding: 7% 7.5% 21%;
+  border-radius: 6px;
+  background: #e9ebee;
+  transform-origin: 50% 0;
+  transform: scaleY(-0.6) translateY(-100%) rotate(var(--polaroid-tilt, 0deg));
+  filter: blur(3px);
+  opacity: 0.45;   /* only the lit spots show (js/about.js) */
+}
+
+.about-reflection-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Phones: the text sits right under the Polaroid, so no reflection */
+.has-about .about.is-portrait .about-reflection {
+  display: none;
+}
+
 /* Plain form (no JavaScript / no GSAP): the render pieces stay hidden */
-html:not(.has-about) .about-word,
 .about-canvas,
 .about-sheen,
 .about-backdrop,
@@ -1836,6 +2334,16 @@ html:not(.has-about) .about-word,
    content; the section's own background stays as the fallback */
 .contact.has-liquid {
   isolation: isolate;
+}
+
+/* Flood entrance: the section overlaps the About scene's last (pinned)
+   screen, so the liquid rises over it; the section's own background goes,
+   since it would slide up over that scene (the liquid fills in for it) */
+.contact.has-flood {
+  z-index: 1;
+  margin-top: -100vh;
+  margin-top: -100svh;
+  background: none;
 }
 
 .contact-liquid {

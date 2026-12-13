@@ -74,63 +74,39 @@
   const ctx = canvas.getContext('2d');
   const photo = section.querySelector('.about-photo');
   const portrait = photo.querySelector('img');
+  const reflection = section.querySelector('.about-reflection');   // the Polaroid on the floor
   const sheen = section.querySelector('.about-sheen');
   const glow = section.querySelector('.about-glow');
   const firelight = section.querySelector('.about-firelight');
   const firespill = section.querySelector('.about-firespill');
   const backdrop = section.querySelector('.about-backdrop');
-  const word = section.querySelector('.about-word');          // "WHO AM I?": title, then backdrop
-  const wordDim = word.querySelector('.showcase-word-dim');
-  const wordChrome = word.querySelector('.showcase-word-chrome');
-
-  // ---------- "WHO AM I?" (same system as the laptop's "PROJECTS") ----------
-  // Spans the screen at the top (a little lower in height than PROJECTS, to
-  // stay clear of the text); starts smaller, centred, as the title
-  let wordRatio = 0;   // rendered width per px of font-size
-  const wordStart = { scale: 0.45, y: 0 };
-  const fitWord = (vw, vh, gutter, portrait) => {
-    if (!wordRatio) {
-      word.style.setProperty('--word-size', '100px');
-      wordRatio = word.offsetWidth / 100;
-      word.style.removeProperty('--word-size');
-      if (!wordRatio) return;
-    }
-    const size = Math.min((vw - 2 * gutter) / wordRatio, (vh * 0.32) / 0.86);
-    const top = Math.max(16, vh * 0.04);
-    section.style.setProperty('--word-size', `${size}px`);
-    section.style.setProperty('--word-top', `${top}px`);
-    const width = size * wordRatio;
-    const height = size * 0.86;
-    wordStart.scale = Math.min(1, (portrait ? vw * 0.74 : Math.min(vw * 0.4, 680)) / width);
-    wordStart.y = vh / 2 - (top + height / 2);
-  };
-
-  // Chrome until the Polaroid ignites, fire while it burns, embers at the end
-  const WORD_CHROME = '#e4e9ee';
-  const WORD_FIRE = '#ff7a2a';
-  const WORD_EMBER = '#c8401a';
-  let wordTint = null;
-  const setWordTint = (c) => {
-    if (c === wordTint) return;
-    wordTint = c;
-    section.style.setProperty('--word-tint', c);
-  };
+  const rays = section.querySelector('.about-rays');   // god rays onto the Polaroid
   const flashWash = section.querySelector('.about-flash');
   const flashBloom = section.querySelector('.about-flash-bloom');
   const copy = [...section.querySelectorAll('.about-lead, .about-body, .skills')];
   const text = section.querySelector('.about-text');
 
+  // Viewport size, measured on the page rather than on the pinned element:
+  // while pinned, ScrollTrigger fixes the pin's width and height inline, so
+  // on a window resize the pin still reports the old size and the layout
+  // would be computed for the wrong window
+  const vpProbe = document.createElement('div');
+  vpProbe.setAttribute('aria-hidden', 'true');
+  vpProbe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100vh;height:100svh;visibility:hidden;pointer-events:none';
+  document.body.appendChild(vpProbe);
+  const viewportW = () => document.documentElement.clientWidth;
+  const viewportH = () => vpProbe.offsetHeight || window.innerHeight;
+
   // ---------- Layout: scale and place the render for this viewport ----------
   let isPortrait = false;
   const place = { s: 1, tx: 0, ty: 0, entranceShift: 0 };
   const layout = () => {
-    const vw = pin.clientWidth;
+    const vw = viewportW();
     // (static mode sets the pin's min-height itself, so measure the window)
-    const vh = reduceMotion ? window.innerHeight : pin.clientHeight;
+    const vh = reduceMotion ? window.innerHeight : viewportH();
     const gutter = Math.min(56, Math.max(16, vw * 0.04));
     isPortrait = vw < 820 || vw / vh < 1.1;
     section.classList.toggle('is-portrait', isPortrait);
-    fitWord(vw, vh, gutter, isPortrait);
     let s, tx, ty, shift = 0;
     if (!isPortrait) {
       // The full render height fills the screen (the camera rises from the
@@ -144,17 +120,18 @@
       section.style.setProperty('--copy-width', `${Math.min(620, vw - gutter - left)}px`);
       section.style.setProperty('--copy-mid', `${ty + ((POLAROID.y0 + POLAROID.y1) / 2) * s}px`);
     } else {
-      // Phones/tablets: zoom to the action, Polaroid against the left
-      // gutter, text underneath it
+      // Phones/tablets: zoom to the action, Polaroid centred on the screen
+      // (the camera has dropped out by the hold, so nothing is cut off),
+      // text underneath it
       const top = Math.max(24, vh * 0.04);
       s = Math.min(
         (vw - 2 * gutter) / (ACTION_X1 - POLAROID.x0),
         (vh * 0.5 - top - 20) / (POLAROID.y1 - ACTION_Y0),
       );
-      tx = gutter - POLAROID.x0 * s;
+      tx = vw / 2 - POLAROID_CX * s;
       ty = top - ACTION_Y0 * s;
       // The camera should still rise centred; that offset eases away as the
-      // Polaroid flies to the left
+      // Polaroid flies out of it
       shift = vw / 2 - (tx + CAMERA_CX * s);
       section.style.setProperty('--copy-top', `${ty + POLAROID.y1 * s + 22}px`);
     }
@@ -191,17 +168,29 @@
   //   whole stage glides so the burning Polaroid is centred on screen
   //   (200 -> 220, once the text has left, so they never overlap)
   const CENTER_FROM = 200, CENTER_TO = 220;   // starts slowly, after the text is mostly gone
+  // The Polaroid comes to rest at a slight angle, as if laid down, and
+  // straightens again as it ignites (the whole scene turns about its centre)
+  const TILT = -2.5;   // degrees (negative: counter-clockwise)
+  const POLAROID_CY = (POLAROID.y0 + POLAROID.y1) / 2;
   let stageFrame = 1;
-  let placedP = null, placedQ = null;
+  let placedP = null, placedQ = null, placedT = null;
   const placeStage = (f, force) => {
     stageFrame = f;
     const p = smooth((f - 100) / (HOLD_FRAME - 100));
     const q = smooth((f - CENTER_FROM) / (CENTER_TO - CENTER_FROM));
-    if (!force && p === placedP && q === placedQ) return;
+    const t = TILT * smooth((f - 112) / (HOLD_FRAME - 112)) * (1 - smooth((f - BURN_FRAME) / 20));
+    if (!force && p === placedP && q === placedQ && t === placedT) return;
     placedP = p;
     placedQ = q;
+    placedT = t;
     const x = place.tx + place.entranceShift * (1 - p) + (place.centerShift || 0) * q;
-    stage.style.transform = `translate(${x}px, ${place.ty}px) scale(${place.s})`;
+    stage.style.transform = `translate(${x}px, ${place.ty}px) scale(${place.s})`
+      + ` translate(${POLAROID_CX}px, ${POLAROID_CY}px) rotate(${t.toFixed(3)}deg) translate(${-POLAROID_CX}px, ${-POLAROID_CY}px)`;
+    // The reflection lies on the floor under the Polaroid, wherever it is
+    section.style.setProperty('--reflect-x', `${x + POLAROID_CX * place.s}px`);
+    section.style.setProperty('--reflect-y', `${place.ty + HORIZON_Y * place.s}px`);
+    section.style.setProperty('--reflect-w', `${(POLAROID.x1 - POLAROID.x0) * place.s}px`);
+    section.style.setProperty('--polaroid-tilt', `${t.toFixed(3)}deg`);
     const subject = CAMERA_CX + (POLAROID_CX - CAMERA_CX) * p;
     section.style.setProperty('--key-x', `${x + subject * place.s}px`);
   };
@@ -355,24 +344,114 @@
     placeStage(Math.min(FRAME_COUNT, Math.max(1, state.frame)));
     paint(f);
     if (!reduceMotion) checkFlash(f);
-    setWordTint(f >= 272 ? WORD_EMBER : f >= 198 ? WORD_FIRE : WORD_CHROME);
   };
 
-  // Re-measure the word once its font has loaded (and re-read the timeline's
-  // start values, which depend on it)
-  gsap.set(word, { xPercent: -50 });
-  if (document.fonts) {
-    document.fonts.load('100px Anton').then(() => {
-      wordRatio = 0;
-      if (reduceMotion) layout(); else ScrollTrigger.refresh();
-    }).catch(() => {});
+
+  // ---------- God rays, and what they light ----------
+  // Every ray gets a random place, slant, width, brightness, life and
+  // slide. It fades up (with a dip), drifts slowly sideways and fades out,
+  // then is re-rolled somewhere else, so the light never settles into a
+  // pattern. Where a ray meets the floor line, the floor glows and the
+  // Polaroid's reflection shows: both are masked to those spots, frame by
+  // frame. Runs only while the rays are showing.
+  {
+    const rayEls = [...section.querySelectorAll('.ray')];
+    const floorLight = section.querySelector('.about-floorlight');
+    const reflCard = section.querySelector('.about-reflection-card');
+    const RAY_TOP = -0.2;   // ray tops, as a fraction of the screen height
+    const RAY_LEN = 1.7;    // ray length, in screen heights (style.css)
+    const rand = (lo, hi) => lo + Math.random() * (hi - lo);
+    // a fresh ray; 'at' = when its life starts (seconds)
+    const roll = (r, at) => {
+      r.x = rand(-0.1, 1.25);                        // across the top (they slant left)
+      r.a = (rand(17, 30) * Math.PI) / 180;          // slant
+      r.w = Math.random() < 0.3 ? rand(140, 260) : rand(18, 110); // a few broad, most narrow
+      r.o = 0.12 + 0.6 * Math.pow(Math.random(), 1.6); // mostly faint, now and then bright
+      r.life = rand(7, 20);                          // seconds from fade-in to fade-out
+      r.v = rand(0.004, 0.018) * (Math.random() < 0.5 ? -1 : 1); // slide, screen widths a second
+      r.dip = rand(0.1, 0.35);                       // how deep it flickers mid-life
+      r.start = at;
+      r.el.style.setProperty('--x', `${(r.x * 100).toFixed(2)}%`);
+      r.el.style.setProperty('--w', `${r.w.toFixed(0)}px`);
+    };
+    const rayData = rayEls.map((el) => ({ el }));
+    // start them part-way through their lives, so they don't all rise together
+    rayData.forEach((r) => { roll(r, 0); r.start = -Math.random() * r.life; });
+    let clock = null;   // seconds of showing time (pauses while hidden)
+    // The ray's own fade along its length (its gradient in style.css)
+    const FADE = [[0, 0], [0.09, 0.9], [0.35, 0.55], [0.6, 0.2], [0.75, 0.08], [0.9, 0], [1, 0]];
+    const fadeAt = (u) => {
+      for (let i = 1; i < FADE.length; i++) {
+        if (u <= FADE[i][0]) {
+          const [u0, v0] = FADE[i - 1], [u1, v1] = FADE[i];
+          return v0 + ((v1 - v0) * (u - u0)) / (u1 - u0);
+        }
+      }
+      return 0;
+    };
+    // Over a life: up, a dip, up again, out
+    const flicker = (u, dip) => Math.pow(Math.sin(Math.PI * u), 1.4) * (1 - dip * (0.5 - 0.5 * Math.cos(4 * Math.PI * u)));
+    const band = (c, half, alpha) => `linear-gradient(90deg, rgba(0,0,0,0) ${(c - half).toFixed(1)}px, rgba(0,0,0,${alpha.toFixed(3)}) ${c.toFixed(1)}px, rgba(0,0,0,0) ${(c + half).toFixed(1)}px)`;
+    const setMask = (el, layers) => {
+      const m = layers.length ? layers.join(', ') : 'linear-gradient(transparent, transparent)';
+      el.style.webkitMaskImage = m;
+      el.style.maskImage = m;
+    };
+
+    const drawRays = (time) => {
+      const W = viewportW(), H = viewportH();
+      const floorY = parseFloat(section.style.getPropertyValue('--horizon-y')) || H * 0.88;
+      const rw = parseFloat(section.style.getPropertyValue('--reflect-w')) || 0;
+      const rl = (parseFloat(section.style.getPropertyValue('--reflect-x')) || 0) - rw / 2;
+      const topY = RAY_TOP * H;
+      const floorBands = [], reflBands = [];
+      rayData.forEach((r) => {
+        if (time - r.start >= r.life) roll(r, time);
+        const age = time - r.start;
+        const off = r.v * W * age;
+        const op = r.o * flicker(age / r.life, r.dip);
+        r.el.style.transform = `translateX(${off.toFixed(1)}px) rotate(${r.a.toFixed(4)}rad)`;
+        r.el.style.opacity = op.toFixed(3);
+        // where it meets the floor, and how bright it still is there
+        const drop = floorY - topY;
+        // (the beam reads faint by the floor, so its spot is lifted)
+        const lit = op * Math.min(1, 0.35 + 3 * fadeAt(drop / Math.cos(r.a) / (RAY_LEN * H)));
+        if (lit < 0.01) return;
+        const x = r.x * W + off - Math.tan(r.a) * drop;
+        const half = (r.w * 0.6 + 8) / Math.cos(r.a);
+        if (x + half > 0 && x - half < W) floorBands.push(band(x, half, Math.min(1, lit * 1.8)));
+        if (rw && x + half > rl && x - half < rl + rw) reflBands.push(band(x - rl, half, Math.min(1, lit * 2.2)));
+      });
+      setMask(floorLight, floorBands);
+      if (reflCard) setMask(reflCard, reflBands);
+    };
+
+    if (reduceMotion) {
+      // a still set: each ray caught near its brightest
+      rayData.forEach((r) => { r.start = -r.life * 0.3; r.v = 0; });
+      drawRays(0);
+      window.addEventListener('resize', () => drawRays(0));
+    } else {
+      // only while the rays are showing (the timeline fades them in and out)
+      let last = null;
+      const loop = (now) => {
+        if (rays.style.visibility !== 'hidden' && parseFloat(rays.style.opacity) > 0) {
+          clock = (clock || 0) + (last === null ? 0 : Math.min(0.1, (now - last) / 1000));
+          drawRays(clock);
+          last = now;
+        } else {
+          last = null;
+        }
+        requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+    }
   }
 
   // ---------- Reduced motion: a still frame, portrait and text, no scrub ----------
   if (reduceMotion) {
-    gsap.set(photo, { autoAlpha: 1 });
+    gsap.set([photo, reflection, rays], { autoAlpha: 1 });
     gsap.set([glow, backdrop], { autoAlpha: 1 });
-    gsap.set(wordChrome, { autoAlpha: 0 });   // the word rests in the backdrop
     gsap.set([firelight, firespill], { autoAlpha: 0 });
     render();
     loadFrames();
@@ -381,6 +460,9 @@
   }
 
   // ---------- The master timeline ----------
+  // (it waits LEAD screens at the start while the view zooms through the title; see
+  // the entrance below)
+  const LEAD = 0.65;
   const tl = gsap.timeline({
     defaults: { ease: 'none' },
     onUpdate: render,
@@ -388,7 +470,7 @@
       trigger: section,
       pin,
       start: 'top top',
-      end: () => '+=' + Math.round(pin.clientHeight * total),
+      end: () => '+=' + Math.round(viewportH() * (total + LEAD)),
       scrub: 0.6,
       anticipatePin: 1,
       invalidateOnRefresh: true,
@@ -407,14 +489,6 @@
   tl.to(backdrop, { autoAlpha: 0.25, duration: burnTime(240) - burnTime(205), ease: 'power1.inOut' }, burnTime(205));
   tl.to(backdrop, { autoAlpha: 0, duration: burnTime(312) - burnTime(285) }, burnTime(285));
 
-  // "WHO AM I?" starts as the chrome title in the empty opening frames, then
-  // grows up into the backdrop as the camera rises; it leaves with the embers
-  tl.fromTo(word,
-    { y: () => wordStart.y, scale: () => wordStart.scale },
-    { y: 0, scale: 1, duration: 0.75, ease: 'power2.inOut' }, 0.06);
-  tl.fromTo(wordDim, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.45, ease: 'power1.inOut' }, 0.2);
-  tl.fromTo(wordChrome, { autoAlpha: 1 }, { autoAlpha: 0, duration: 0.45, ease: 'power1.inOut' }, 0.32);
-  tl.to(word, { autoAlpha: 0, y: -40, duration: burnTime(312) - burnTime(288), ease: 'power1.in' }, burnTime(288));
 
   // Soft studio light gathers behind the Polaroid as it settles
   tl.fromTo(glow, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.6, ease: 'power1.out' }, HOLD_AT - 0.35);
@@ -422,6 +496,13 @@
   // The portrait develops like an instant photo: out of the print's dark
   // grey, colourless and flat, slowly into full colour; a gloss passes once
   tl.fromTo(photo, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3, ease: 'power1.out' }, HOLD_AT + 0.05);
+  // its faint reflection on the floor appears as it settles, and is gone
+  // before the flames rise
+  tl.fromTo(reflection, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.6, ease: 'power1.out' }, HOLD_AT - 0.2);
+  tl.to(reflection, { autoAlpha: 0, duration: burnTime(210) - BURN_AT, ease: 'power1.in' }, BURN_AT);
+  // God rays fall onto the print while it's held, and give way to the fire
+  tl.fromTo(rays, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.8, ease: 'power1.inOut' }, HOLD_AT - 0.3);
+  tl.to(rays, { autoAlpha: 0, duration: burnTime(212) - BURN_AT, ease: 'power1.in' }, BURN_AT);
   tl.fromTo(portrait,
     { filter: 'brightness(0.35) saturate(0) contrast(0.8)' },
     { filter: 'brightness(1) saturate(1) contrast(1)', duration: 1.1, ease: 'power1.out' },
@@ -446,6 +527,144 @@
   tl.fromTo(fire, { autoAlpha: 0 }, { autoAlpha: 1, duration: burnTime(228) - burnTime(197), ease: 'power1.in' }, burnTime(197));
   tl.fromTo(firelight, { y: 0 }, { y: -360, duration: burnTime(295) - burnTime(212), ease: 'power1.inOut' }, burnTime(212));
   tl.to(fire, { autoAlpha: 0, duration: burnTime(312) - burnTime(282), ease: 'power1.in' }, burnTime(282));
+
+  // ---------- Entrance: projects -> about, through the title ----------
+  // As the projects section ends, "WHO AM I?" appears huge across the screen,
+  // cut out of a dark plate like a stencil, platinum light glowing through
+  // the letters (their cut edges rimmed in chrome). The plate pushes in
+  // slowly while the about section rises behind it, unseen; then the view
+  // rushes into the "O" (in a stencil the letter's stroke is the opening)
+  // until the screen is all light, and the light clears onto the about
+  // section.
+  // Drawn in SVG: a full-screen rect masked by the text. The timeline above
+  // waits LEAD screens so the zoom is through before the camera rises.
+  {
+    const TEXT = 'WHO AM I?';
+    const PRE = 0.4;      // screens before this section appears: the stencil fades in
+                          // over the projects' last, empty frame (its TAIL hold)
+    const O_INDEX = 2;    // the letter to fly through
+    const NS = 'http://www.w3.org/2000/svg';
+    const make = (tag, attrs) => {
+      const el = document.createElementNS(NS, tag);
+      Object.entries(attrs || {}).forEach(([k, v]) => el.setAttribute(k, v));
+      return el;
+    };
+    const textAttrs = { 'text-anchor': 'middle', 'dominant-baseline': 'central', class: 'stencil-text' };
+
+    const stencil = document.createElement('div');
+    stencil.className = 'stencil';
+    stencil.setAttribute('aria-hidden', 'true');
+    const light = document.createElement('div');
+    light.className = 'stencil-light';
+    const svg = make('svg', { preserveAspectRatio: 'none' });
+    const defs = make('defs');
+    const mask = make('mask', { id: 'stencil-mask', maskUnits: 'userSpaceOnUse', maskContentUnits: 'userSpaceOnUse' });
+    const maskRect = make('rect', { fill: '#fff' });
+    const maskText = make('text', { ...textAttrs, fill: '#000' });
+    maskText.textContent = TEXT;
+    mask.append(maskRect, maskText);
+    // chrome rim along the cut edges
+    const rimGrad = make('linearGradient', { id: 'stencil-rim', x1: 0, y1: 0, x2: 0, y2: 1 });
+    [[0, '#ffffff'], [0.3, '#c5cbd1'], [0.5, '#3a3f44'], [0.56, '#9aa2aa'], [0.75, '#f8fafc'], [1, '#777f87']]
+      .forEach(([o, c]) => rimGrad.appendChild(make('stop', { offset: o, 'stop-color': c })));
+    defs.append(mask, rimGrad);
+    const zoom = make('g');
+    const plate = make('rect', { fill: '#050505', mask: 'url(#stencil-mask)' });
+    const rim = make('text', {
+      ...textAttrs, fill: 'none', stroke: 'url(#stencil-rim)', 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke',
+    });
+    rim.textContent = TEXT;
+    zoom.append(plate, rim);
+    svg.append(defs, zoom);
+    stencil.append(light, svg);
+    document.body.appendChild(stencil);
+
+    // Size the word to span the screen; find the O and how far to zoom
+    // until its opening is wider than the screen
+    const geo = { w: 0, h: 0, ox: 0, oy: 0, max: 40 };
+    const measure = () => {
+      const w = viewportW(), h = viewportH();
+      geo.w = w;
+      geo.h = h;
+      svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+      // (the plate reaches well past the screen, so it still covers the
+      // edges while zoomed out a little)
+      [mask, maskRect, plate].forEach((r) => {
+        r.setAttribute('x', -w);
+        r.setAttribute('y', -h);
+        r.setAttribute('width', w * 3);
+        r.setAttribute('height', h * 3);
+      });
+      [maskText, rim].forEach((t) => {
+        t.setAttribute('x', w / 2);
+        t.setAttribute('y', h / 2);
+        t.setAttribute('font-size', 100);
+      });
+      const ratio = rim.getComputedTextLength() / 100 || 4.2;
+      const size = Math.min((w * 0.9) / ratio, h * 0.62);
+      [maskText, rim].forEach((t) => t.setAttribute('font-size', size.toFixed(1)));
+      try {
+        // Aim at the middle of the O's left stroke: in a stencil the strokes
+        // are the openings (the O's centre is solid plate). The stroke is
+        // about a third of the letter's width, and straight at mid-height.
+        const box = rim.getExtentOfChar(O_INDEX);
+        // (measured in Anton: the left stroke runs from 9% to 45% of the
+        // character's box)
+        geo.stroke = box.width * 0.36;
+        geo.ox = box.x + box.width * 0.27;
+        geo.oy = box.y + box.height / 2;
+        // zoom until the stroke is wider than the screen
+        geo.max = (Math.hypot(w, h) / geo.stroke) * 1.5;
+      } catch (e) {
+        geo.ox = w / 2;
+        geo.oy = h / 2;
+      }
+    };
+    const view = { z: 1 };
+    const draw = () => {
+      const { ox, oy } = geo;
+      zoom.setAttribute('transform', `translate(${ox} ${oy}) scale(${view.z}) translate(${-ox} ${-oy})`);
+    };
+    measure();
+    // Re-measure with the real font before every refresh, so the zoom target
+    // (read by the timeline when it refreshes) matches the letter
+    ScrollTrigger.addEventListener('refreshInit', measure);
+    if (document.fonts) document.fonts.load('100px Anton').then(() => { measure(); draw(); ScrollTrigger.refresh(); }).catch(() => {});
+
+    gsap.timeline({
+      defaults: { ease: 'none' },
+      onUpdate: draw,
+      scrollTrigger: {
+        trigger: section,
+        // begins PRE screens early, while the projects' empty studio is
+        // still pinned, so the stencil covers the stage before it moves
+        start: () => `top bottom+=${Math.round(viewportH() * PRE)}`,
+        end: () => '+=' + Math.round(viewportH() * (PRE + 1 + LEAD)),
+        scrub: true,   // Lenis already smooths the scroll
+        invalidateOnRefresh: true,
+        onRefresh: () => { measure(); draw(); },
+      },
+    })
+      // the plate fades in over the end of the projects, the word glowing
+      .fromTo(stencil, { autoAlpha: 0 }, { autoAlpha: 1, duration: PRE - 0.05, ease: 'power1.inOut' }, 0)
+      // a slow push in while the about section rises behind it
+      .fromTo(view, { z: 0.9 }, { z: 1.08, duration: PRE + 1 }, 0)
+      .fromTo(pin, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.001 }, PRE + 0.97)
+      // then the rush into the O: its stroke grows past the screen, filling
+      // it with light, which then clears onto the about section
+      .to(view, { z: () => geo.max, duration: LEAD - 0.25, ease: 'expo.in' }, PRE + 1)
+      // as it fills the screen, the plate and the chrome rim fade away, so
+      // the screen is all light whatever the screen's shape (a rim drawn at
+      // a constant width, or a sliver of plate, would otherwise remain)
+      .to([plate, rim], { opacity: 0, duration: 0.1, ease: 'power1.in' }, PRE + 1 + LEAD - 0.35)
+      .fromTo(light, { opacity: 1 }, { opacity: 0, duration: 0.2, ease: 'power1.inOut' }, PRE + 1 + LEAD - 0.23)
+      .to(stencil, { autoAlpha: 0, duration: 0.01 }, PRE + 1 + LEAD - 0.02);
+
+    window.addEventListener('resize', () => { measure(); draw(); });
+    // In-page links to this section land once the zoom is through
+    section.dataset.scrollOffset = LEAD;
+  }
+  tl.shiftChildren(LEAD);
 
   // ---------- Start ----------
   render();

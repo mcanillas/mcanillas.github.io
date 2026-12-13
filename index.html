@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Marc Canillas</title>
-  <meta name="description" content="Portfolio of Marc Angelo Cabrera Canillas, an aspiring front-end developer.">
+  <meta name="description" content="Portfolio of Marc Angelo Cabrera Canillas, an aspiring web developer.">
   <link rel="icon" href="images/mclogo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -107,8 +107,8 @@
     <nav class="site-nav" aria-label="Main">
       <a href="#projects">Projects</a>
       <a href="#contact">Contact</a>
-      <!-- Put your CV file in this folder named cv.pdf (or change the href below) -->
-      <a href="cv.pdf" class="nav-cta chrome-accent" target="_blank" rel="noopener noreferrer">CV</a>
+      <!-- Your CV: images/cv.pdf (replace that file to update it) -->
+      <a href="images/cv.pdf" class="nav-cta chrome-accent" target="_blank" rel="noopener noreferrer">CV</a>
     </nav>
   </header>
 
@@ -119,14 +119,36 @@
         <span class="line"><span class="line-in chrome-heading chrome-sweep" style="--d: 1">Marc Angelo</span></span>
         <span class="line"><span class="line-in chrome-heading chrome-sweep" style="--d: 2"><em>Canillas</em></span></span>
       </h1>
-      <!-- Reserved for your photo: it stands in the spotlight on the right.
-           To add it, put an image inside, e.g.
-           <img src="images/hero-photo.png" alt="Marc Canillas"> -->
-      <div class="hero-visual"></div>
+      <!-- ID card on a lanyard (js/badge.js): it hangs from the top of the
+           page and swings; drag it and let go. Decorative (the name and role
+           are already on the page), so it is hidden from screen readers. -->
+      <div class="hero-visual">
+        <div class="badge" aria-hidden="true">
+          <div class="badge-strap"><span>Marc Canillas · Web Developer · Marc Canillas · Web Developer · Marc Canillas · Web Developer · Marc Canillas · Web Developer ·</span></div>
+          <div class="badge-clip"></div>
+          <div class="badge-card">
+            <div class="badge-slot"></div>
+            <div class="badge-head">
+              <img src="images/mclogo.png" alt="" width="22" height="22">
+              <span class="label">Developer pass</span>
+            </div>
+            <div class="badge-photo">
+              <img src="images/mpic.png" alt="" width="600" height="600" decoding="async" draggable="false">
+            </div>
+            <p class="badge-name"><span class="chrome-heading">Marc Canillas</span></p>
+            <p class="badge-role label">Web Developer</p>
+            <div class="badge-foot">
+              <span class="badge-barcode"></span>
+              <span class="label">MC-2026</span>
+            </div>
+            <span class="badge-sheen"></span>
+          </div>
+        </div>
+      </div>
       <div class="hero-foot">
         <p class="hero-intro line-in" style="--d: 3">
-          An aspiring front-end developer crafting clean,
-          thoughtful and responsive websites.
+          Hi there, I'm Marc. Discover more about my projects, my
+          skills and the websites I've built along the way.
         </p>
         <a href="#projects" class="scroll-cue label line-in chrome-accent" style="--d: 4">Scroll ↓&#xFE0E;</a>
       </div>
@@ -228,13 +250,29 @@
     <section class="section about" id="about" aria-label="About">
       <div class="about-pin">
         <div class="about-backdrop" aria-hidden="true"></div>
+        <!-- God rays across the whole scene while the Polaroid is held.
+             js/about.js gives each ray a random place, slant, width,
+             brightness and timing, and re-rolls it every time it fades out,
+             so the light never falls in a pattern. Where they land on the
+             floor, the floor glows and the Polaroid's reflection shows. -->
+        <div class="about-rays" aria-hidden="true">
+          <span class="ray"></span>
+          <span class="ray"></span>
+          <span class="ray"></span>
+          <span class="ray"></span>
+          <span class="ray"></span>
+          <span class="ray"></span>
+          <span class="ray"></span>
+          <span class="ray"></span>
+          <span class="ray"></span>
+          <span class="ray"></span>
+          <span class="ray"></span>
+          <div class="about-floorlight"></div>
+        </div>
         <div class="about-glow" aria-hidden="true"></div>
-        <!-- "WHO AM I?": the same two-layer word as "PROJECTS" (js/about.js).
-             Chrome title in the middle, grows into the backdrop as the camera
-             rises, turns to fire when the Polaroid ignites. -->
-        <div class="showcase-word about-word" aria-hidden="true">
-          <span class="showcase-word-dim">Who am I?</span>
-          <span class="showcase-word-chrome chrome-text">Who am I?</span>
+        <!-- The Polaroid's faint reflection on the studio floor (js/about.js) -->
+        <div class="about-reflection" aria-hidden="true">
+          <div class="about-reflection-card"><img src="images/about-photo.webp" alt="" width="920" height="1240" decoding="async"></div>
         </div>
         <div class="about-flash" aria-hidden="true"></div>
         <div class="about-grid">
@@ -245,18 +283,19 @@
             <canvas class="about-canvas" aria-hidden="true"></canvas>
             <div class="about-flash-bloom" aria-hidden="true"></div>
             <figure class="about-photo">
-              <img src="images/mpic.png" alt="Portrait of Marc Canillas" decoding="async">
+              <img src="images/about-photo.webp" alt="Portrait of Marc Canillas" width="920" height="1240" decoding="async">
               <span class="about-sheen" aria-hidden="true"></span>
             </figure>
           </div>
           <div class="about-text">
             <p class="about-lead">
-              I'm Marc — a developer who cares about the details that make a website feel right.
+              I'm Marc — I build websites that look good and work even better.
             </p>
             <p class="about-body">
-              I'm learning front-end development by building real projects: from product showcases
-              to image galleries powered by public APIs. Each one is a step toward writing cleaner,
-              faster and more accessible interfaces.
+              I'm learning web development by building real projects, from product showcases
+              to image galleries powered by public APIs. Each one teaches me more about how a
+              website works, from what you see on the screen to the data behind it, and how to
+              build it cleaner, faster and more accessible.
             </p>
             <ul class="skills label">
               <li>HTML</li>
@@ -264,7 +303,9 @@
               <li>JavaScript</li>
               <li>Bootstrap</li>
               <li>REST APIs</li>
-              <li>Git &amp; GitHub</li>
+              <li>Git</li>
+              <li>GitHub</li>
+              <li>Power BI</li>
             </ul>
           </div>
         </div>
@@ -296,6 +337,20 @@
       </button>
     </section>
   </main>
+
+  <!-- Light between the hero and the projects (js/showcase.js) -->
+  <div class="light-veil" aria-hidden="true">
+    <div class="veil-glow"></div>
+    <div class="veil-rays veil-rays-b"></div>
+    <div class="veil-rays veil-rays-a"></div>
+    <div class="veil-dust"></div>
+    <div class="veil-flood"></div>
+    <div class="slit-flare"></div>
+    <div class="slit-edge slit-edge-top"></div>
+    <div class="slit-edge slit-edge-bottom"></div>
+    <div class="slit-blade"></div>
+    <div class="slit-core"></div>
+  </div>
 
   <!-- Contact pop-up -->
   <dialog class="contact-dialog" id="contact-dialog" aria-labelledby="contact-dialog-title">
@@ -560,6 +615,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js" defer></script>
   <script src="js/smooth-scroll.js" defer></script>
+  <script src="js/badge.js" defer></script>
   <script src="js/showcase.js" defer></script>
   <script src="js/about.js" defer></script>
   <script src="js/contact.js" defer></script>

@@ -105,11 +105,22 @@
   // start values, which depend on it)
   if (document.fonts) document.fonts.load('100px Anton').then(() => { wordRatio = 0; ScrollTrigger.refresh(); }).catch(() => {});
 
+  // Viewport size, measured on the page rather than on the pinned element:
+  // while pinned, ScrollTrigger fixes the pin's width and height inline, so
+  // on a window resize the pin still reports the old size and the layout
+  // would be computed for the wrong window
+  const vpProbe = document.createElement('div');
+  vpProbe.setAttribute('aria-hidden', 'true');
+  vpProbe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100vh;height:100svh;visibility:hidden;pointer-events:none';
+  document.body.appendChild(vpProbe);
+  const viewportW = () => document.documentElement.clientWidth;
+  const viewportH = () => vpProbe.offsetHeight || window.innerHeight;
+
   // ---------- Layout: scale and place the render for this viewport ----------
   let isPortrait = false;
   const layout = () => {
-    const vw = pin.clientWidth;
-    const vh = pin.clientHeight;
+    const vw = viewportW();
+    const vh = viewportH();
     const gutter = Math.min(56, Math.max(16, vw * 0.04));
     const boxW = OPEN_BOX.x1 - OPEN_BOX.x0;
     const boxH = OPEN_BOX.y1 - OPEN_BOX.y0;
@@ -317,20 +328,129 @@
   const projectsStart = T_OPEN + T_REVEAL;
   const projectsEnd = projectsStart + PROJECTS * T_PROJECT;
   const closeStart = projectsEnd + T_HIDE;
-  const total = closeStart + T_CLOSE + 0.1;
+  // (TAIL: the empty studio holds still at the end. The laptop has fully
+  // risen out of view before the next section's "WHO AM I?" stencil fades
+  // in over the stage (its last 0.4 screens; see PRE in about.js), with
+  // room for the scrub's lag)
+  const TAIL = 0.85;
+  const total = closeStart + T_CLOSE + TAIL;
 
   const render = () => {
     const f = Math.min(FRAME_COUNT, Math.max(1, Math.round(state.frame)));
     placeStage(f);
     paint(f);
     updateScreen(f);
-    const t = tl.time();
+    const t = tl.time() - LEAD;   // (the timeline starts after the light clears)
     const active = Math.min(PROJECTS - 1, Math.max(0, Math.floor((t - projectsStart + 0.15) / T_PROJECT)));
     setActive(active);
     // The screen lights up at T_OPEN; the last project leaves at projectsEnd
     const previewing = t >= T_OPEN && t < projectsEnd + T_HIDE * 0.5;
     setWordTint(previewing ? (tints[active] || CHROME_TINT) : CHROME_TINT);
   };
+
+  // ---------- Entrance: hero -> projects, through light ----------
+  // The hero holds still (pinned, without adding scroll length) while the
+  // projects section moves up underneath it, unseen; light covers the
+  // change. Two versions (pick one with ENTRANCE):
+  //
+  // 'slit'  The hero sinks into the dark. A thin blade of platinum light
+  //         streaks across the middle of the screen like an anamorphic
+  //         lens flare, then splits open up and down: the projects section
+  //         appears through the widening gap, its edges glowing, and the
+  //         chrome "PROJECTS" catches a glint as the light passes.
+  // 'rays'  Beams of platinum light pour in from the top right, flood the
+  //         screen white like overexposed film, and clear over the projects
+  //         title, leaving a few beams and dust.
+  //
+  // The showcase timeline waits LEAD screens at the start (shiftChildren,
+  // below) so the light finishes before the laptop starts. Created before
+  // the showcase's own pin, so ScrollTrigger measures them in page order.
+  // Layers and colours: .light-veil in style.css.
+  const ENTRANCE = 'slit';   // 'slit' or 'rays'
+  const LEAD = 0.6;          // screens of scroll for the light to finish over the title
+  const hero = document.querySelector('.hero');
+  const veil = document.querySelector('.light-veil');
+  if (hero && veil) {
+    veil.classList.add(`is-${ENTRANCE}`);
+    ScrollTrigger.create({
+      trigger: hero,
+      start: 'bottom bottom',
+      end: () => '+=' + Math.round(viewportH()),
+      pin: true,
+      pinSpacing: false,
+    });
+
+    const SWAP = 0.97;   // when the hero is swapped for the projects (unseen)
+    const enter = gsap.timeline({
+      defaults: { ease: 'none' },
+      scrollTrigger: {
+        // (the section's top edge, not the hero: the hero is pinned, and
+        // ScrollTrigger would offset a trigger inside a pin)
+        trigger: section,
+        start: 'top bottom',
+        end: () => '+=' + Math.round(viewportH() * (1 + LEAD)),
+        scrub: true,   // Lenis already smooths the scroll
+        invalidateOnRefresh: true,
+      },
+    });
+    enter.fromTo(veil, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.04 }, 0);
+
+    if (ENTRANCE === 'slit') {
+      const blade = veil.querySelector('.slit-blade');
+      const flare = veil.querySelector('.slit-flare');
+      const core = veil.querySelector('.slit-core');
+      const edgeTop = veil.querySelector('.slit-edge-top');
+      const edgeBottom = veil.querySelector('.slit-edge-bottom');
+      const OPEN = 0.55;   // how long the slit takes to open
+      enter
+        // the hero sinks into the dark (the page behind it is black)
+        .fromTo(hero, { autoAlpha: 1, scale: 1 }, { autoAlpha: 0.03, scale: 0.96, duration: 0.8, ease: 'power1.in' }, 0.05)
+        // the blade streaks out from the centre, with its flare and hot core
+        .fromTo(blade, { opacity: 0, scaleX: 0 }, { opacity: 1, scaleX: 1, duration: 0.45, ease: 'power3.out' }, 0.5)
+        .fromTo(flare, { opacity: 0, scaleX: 0.3 }, { opacity: 1, scaleX: 1, duration: 0.45, ease: 'power2.out' }, 0.55)
+        .fromTo(core, { opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1, duration: 0.35, ease: 'power2.out' }, 0.6)
+        .to(hero, { autoAlpha: 0, duration: 0.001 }, SWAP)
+        .fromTo(pin, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.001 }, SWAP)
+        // the slit opens: the projects show through the gap, and the blade
+        // splits into two glowing edges that ride its rims out of view
+        .fromTo(pin, { clipPath: 'inset(50% 0% 50% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: OPEN, ease: 'power3.inOut' }, 1)
+        .fromTo(edgeTop, { y: 0 }, { y: () => -viewportH() / 2, duration: OPEN, ease: 'power3.inOut' }, 1)
+        .fromTo(edgeBottom, { y: 0 }, { y: () => viewportH() / 2, duration: OPEN, ease: 'power3.inOut' }, 1)
+        .fromTo([edgeTop, edgeBottom], { opacity: 0 }, { opacity: 1, duration: 0.04 }, 1)
+        .to([edgeTop, edgeBottom], { opacity: 0, duration: 0.25, ease: 'power1.in' }, 1 + OPEN - 0.25)
+        .to(blade, { opacity: 0, duration: 0.12 }, 1)
+        .to([flare, core], { opacity: 0, duration: 0.35, ease: 'power1.out' }, 1)
+        // the chrome title catches the light as it passes
+        .fromTo(wordChrome, { '--glint-pos': '100%' }, { '--glint-pos': '0%', duration: 0.4, ease: 'power1.inOut' }, 1.1);
+    } else {
+      const raysA = veil.querySelector('.veil-rays-a');
+      const raysB = veil.querySelector('.veil-rays-b');
+      const vGlow = veil.querySelector('.veil-glow');
+      const dust = veil.querySelector('.veil-dust');
+      const flood = veil.querySelector('.veil-flood');
+      enter
+        // the beams reach in and swing into place
+        .fromTo(raysA, { opacity: 0, scale: 0.7, rotate: -9 }, { opacity: 1, scale: 1, rotate: 0, duration: 0.85, ease: 'power1.inOut' }, 0)
+        .fromTo(raysB, { opacity: 0, scale: 0.85, rotate: 7 }, { opacity: 0.85, scale: 1.06, rotate: 0, duration: 0.9, ease: 'power1.inOut' }, 0.05)
+        .fromTo(vGlow, { opacity: 0 }, { opacity: 1, duration: 0.7, ease: 'power1.in' }, 0.1)
+        .fromTo(dust, { opacity: 0 }, { opacity: 1, duration: 0.5 }, 0.2)
+        .fromTo(dust, { x: 0, y: 0 }, { x: -70, y: 140, duration: 1 + LEAD }, 0)
+        // the hero leans into the light and fades a little
+        .fromTo(hero, { autoAlpha: 1, scale: 1 }, { autoAlpha: 0.6, scale: 1.04, duration: 0.9, ease: 'power1.in' }, 0)
+        // overexposure, then the swap behind it
+        .fromTo(flood, { opacity: 0 }, { opacity: 1, duration: SWAP - 0.6, ease: 'power2.in' }, 0.6)
+        .to(hero, { autoAlpha: 0, duration: 0.001 }, SWAP)
+        .fromTo(pin, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.001 }, SWAP)
+        // the light clears over the projects title; beams and dust linger
+        .to(flood, { opacity: 0, duration: 0.42, ease: 'power2.out' }, 1)
+        .to([raysA, raysB, vGlow], { opacity: 0, duration: LEAD - 0.08, ease: 'power1.inOut' }, 1.05)
+        .to(dust, { opacity: 0, duration: LEAD - 0.1 }, 1.08);
+    }
+    enter.to(veil, { autoAlpha: 0, duration: 0.01 }, 1 + LEAD - 0.01);
+
+    // In-page links to #projects land once the light has finished
+    section.dataset.scrollOffset = LEAD;
+  }
 
   const tl = gsap.timeline({
     defaults: { ease: 'none' },
@@ -339,7 +459,7 @@
       trigger: section,
       pin,
       start: 'top top',
-      end: () => '+=' + Math.round(pin.clientHeight * total),
+      end: () => '+=' + Math.round(viewportH() * (total + LEAD)),
       scrub: 0.6,
       anticipatePin: 1,
       invalidateOnRefresh: true,
@@ -390,6 +510,9 @@
   tl.fromTo(state, { frame: CLOSE_FRAME }, { frame: FRAME_COUNT, duration: T_CLOSE, immediateRender: false }, closeStart);
   tl.to(glow, { autoAlpha: 0, duration: 0.4 }, closeStart + 0.3);
   tl.to(word, { autoAlpha: 0, y: -40, duration: 0.5, ease: 'power1.in' }, closeStart + 0.8);
+
+  // Everything above waits LEAD screens, while the entrance light clears
+  tl.shiftChildren(LEAD);
 
   // ---------- Start ----------
   gsap.set(word, { xPercent: -50 });
